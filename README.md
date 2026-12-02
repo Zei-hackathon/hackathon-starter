@@ -1,18 +1,33 @@
 # Hackathon IA Zei — votre outil
 
+Une petite application web (SvelteKit + base de données SQLite) qui tourne sur l'ordinateur du chef d'équipe. Claude Code la transforme selon vos demandes.
+
+## Installer (chef d'équipe)
+
+Copiez la commande affichée dans **Mon espace** de la plateforme du hackathon. Elle installe tout ce qu'il faut, récupère ce dépôt et ouvre l'outil dans le navigateur.
+
+- **Mac et Linux** (Terminal) :
+  `curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- <organisation>/<dépôt>`
+- **Windows** (PowerShell) :
+  `$env:HK_REPO='<organisation>/<dépôt>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex`
+
+La même commande sert à **relancer** l'outil le jour J.
+
 ## Comment ça marche
 
-1. Ouvrez **claude.ai/code** et choisissez ce dépôt.
-2. Décrivez à l'agent, avec vos mots, ce que l'outil doit faire. Exemple :
+1. L'outil est ouvert dans le navigateur : **http://localhost:5173**.
+2. Dans un **second** terminal, allez dans le dossier de l'outil et tapez `claude` (ou ouvrez le dossier dans l'application Claude).
+3. Décrivez à Claude, avec vos mots, ce que l'outil doit faire. Exemple :
    *« J'ai un fichier de suivi des demandes clients. Je veux voir le temps passé par client, et la liste des relances à faire cette semaine. »*
-3. L'agent modifie l'outil et vous donne son adresse. Attendez 1 à 2 minutes, puis rafraîchissez la page.
-4. Recommencez : demandez une amélioration à la fois.
+4. Claude modifie l'outil : la page se met à jour toute seule.
+5. Recommencez : une amélioration à la fois.
 
-## Les 2 règles
+## Les règles
 
 - **Aucun mot de passe ni identifiant** dans vos demandes.
+- **Les données restent sur l'ordinateur** : la base (`data/app.db`) n'est jamais envoyée sur GitHub.
 - **Petit à petit** : une demande claire à la fois, on regarde le résultat, on ajuste.
 
 ## Bloqué ?
 
-Écrivez dans le canal du hackathon ou levez la main : un coach passe vous voir.
+Écrivez dans le canal du hackathon ou appelez votre mentor : il passe vous voir.

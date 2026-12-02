@@ -1,0 +1,8 @@
+node_modules
+.svelte-kit
+build
+.env
+.DS_Store
+
+# La base de données reste sur l'ordinateur : elle n'est jamais envoyée sur GitHub
+data/

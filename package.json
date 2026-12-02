@@ -1,0 +1,25 @@
+{
+	"name": "hackathon-zei-outil",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22.13"
+	},
+	"scripts": {
+		"dev": "vite dev --open",
+		"build": "vite build",
+		"start": "node build",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-node": "^5.5.8",
+		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/vite-plugin-svelte": "^7.3.2",
+		"@types/node": "^24.0.0",
+		"svelte": "^5.59.2",
+		"svelte-check": "^4.7.9",
+		"typescript": "^5.9.3",
+		"vite": "^8.4.0"
+	}
+}
