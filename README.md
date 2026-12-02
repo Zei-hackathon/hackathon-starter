@@ -8,9 +8,8 @@
 3. L'agent modifie l'outil et vous donne son adresse. Attendez 1 à 2 minutes, puis rafraîchissez la page.
 4. Recommencez : demandez une amélioration à la fois.
 
-## Les 3 règles
+## Les 2 règles
 
-- **Uniquement des données fictives** : le site publié est accessible publiquement.
 - **Aucun mot de passe ni identifiant** dans vos demandes.
 - **Petit à petit** : une demande claire à la fois, on regarde le résultat, on ajuste.
 
