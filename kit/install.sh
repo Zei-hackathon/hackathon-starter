@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # Kit d'installation du Hackathon Zei — macOS et Linux
 #
+# Chef d'équipe (lien personnel copié depuis Mon espace, aucun compte GitHub nécessaire) :
+#   curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- https://<plateforme>/kit/<secret>
+# Avec un compte GitHub invité au dépôt :
 #   curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- <organisation>/<dépôt>
 #
-# Installe ce qui manque (Git, Node.js, GitHub CLI, Claude Code), connecte GitHub, récupère le dépôt
+# Installe ce qui manque (Git, Node.js, Claude Code, et GitHub CLI en mode compte GitHub), récupère le dépôt
 # de l'équipe, installe ses dépendances et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
 # Variables facultatives : HK_DIR (dossier de travail, défaut ~/hackathon).
 
 set -euo pipefail
 
-REPO="${1:-${HK_REPO:-}}"
+TARGET="${1:-${HK_KIT:-${HK_REPO:-}}}"
 NODE_LINE="latest-v26.x"                  # Node.js LTS installé si besoin
-HK_HOME="$HOME/.hackathon-zei"            # outils installés par le kit (sans droits administrateur)
+HK_HOME="$HOME/.hackathon-zei"            # outils et clés installés par le kit (sans droits administrateur)
 WORKDIR="${HK_DIR:-$HOME/hackathon}"
+
+# Clés officielles des serveurs SSH de GitHub (https://api.github.com/meta), port 443 compris
+GITHUB_HOST_KEYS='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk='
 
 # --- Affichage -----------------------------------------------------------------
 if [ -t 1 ]; then G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; B=$'\e[1m'; N=$'\e[0m'; else G=; Y=; R=; B=; N=; fi
@@ -26,10 +34,22 @@ tty_in() { if [ -r /dev/tty ]; then "$@" </dev/tty; else "$@"; fi; }
 
 printf '\n%sHackathon Zei · kit d’installation%s\n' "$B" "$N"
 
-case "$REPO" in
-	*/*) ;;
-	*) die "Indiquez le dépôt de l'équipe, par exemple : … | bash -s -- Zei-hackathon/hackathon-mon-equipe" ;;
+# --- Mode : lien personnel (clé de déploiement) ou compte GitHub ---------------
+case "$TARGET" in
+	http://*/kit/* | https://*/kit/*) MODE=key ;;
+	*/*) MODE=gh; REPO="$TARGET" ;;
+	*) die "Copiez la commande complète depuis Mon espace (elle se termine par votre lien d'installation)." ;;
 esac
+
+if [ "$MODE" = key ]; then
+	step "Lien d'installation"
+	KIT="$(curl -fsSL "$TARGET")" || die "Lien d'installation invalide ou remplacé : recopiez la commande depuis Mon espace."
+	REPO="$(printf '%s\n' "$KIT" | sed -n 's/^REPO=//p' | head -1)"
+	GIT_NAME="$(printf '%s\n' "$KIT" | sed -n 's/^NAME=//p' | head -1)"
+	GIT_EMAIL="$(printf '%s\n' "$KIT" | sed -n 's/^EMAIL=//p' | head -1)"
+	case "$REPO" in */*) ;; *) die "Réponse inattendue du lien d'installation." ;; esac
+	ok "Dépôt de l'équipe : $REPO"
+fi
 REPO_NAME="${REPO##*/}"
 DEST="$WORKDIR/$REPO_NAME"
 
@@ -73,11 +93,11 @@ if [ "$PLATFORM" = darwin ]; then
 	fi
 elif ! have git; then
 	warn "Installation de Git (votre mot de passe peut être demandé)"
-	if have apt-get; then tty_in sudo apt-get update -qq && tty_in sudo apt-get install -y -qq git curl ca-certificates
-	elif have dnf; then tty_in sudo dnf install -y -q git
-	elif have yum; then tty_in sudo yum install -y -q git
-	elif have pacman; then tty_in sudo pacman -Sy --noconfirm git
-	elif have zypper; then tty_in sudo zypper -q install -y git
+	if have apt-get; then tty_in sudo apt-get update -qq && tty_in sudo apt-get install -y -qq git openssh-client curl ca-certificates
+	elif have dnf; then tty_in sudo dnf install -y -q git openssh-clients
+	elif have yum; then tty_in sudo yum install -y -q git openssh-clients
+	elif have pacman; then tty_in sudo pacman -Sy --noconfirm git openssh
+	elif have zypper; then tty_in sudo zypper -q install -y git openssh
 	else die "Installez Git avec le gestionnaire de paquets de votre distribution, puis relancez."
 	fi
 fi
@@ -102,48 +122,74 @@ if ! node_ok; then
 fi
 ok "Node.js $(node -v)"
 
-# --- 3. GitHub CLI -------------------------------------------------------------
-step "GitHub"
-if ! have gh; then
-	warn "Installation de GitHub CLI dans $HK_HOME/bin"
-	tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/cli/cli/releases/latest)"
-	ver="${tag##*/v}"
-	tmp="$(mktemp -d)"
-	if [ "$PLATFORM" = darwin ]; then
+# --- 3. Accès au dépôt ---------------------------------------------------------
+if [ "$MODE" = key ]; then
+	step "Accès au dépôt"
+	KEY="$HK_HOME/keys/$REPO_NAME"
+	KNOWN="$HK_HOME/known_hosts"
+	mkdir -p "$HK_HOME/keys" && chmod 700 "$HK_HOME/keys"
+	(umask 077 && printf '%s\n' "$KIT" | sed -n '/-----BEGIN/,/-----END/p' >"$KEY")
+	grep -q 'PRIVATE KEY' "$KEY" || die "Réponse inattendue du lien d'installation (clé absente)."
+	printf '%s\n' "$GITHUB_HOST_KEYS" | sed 's/^/[ssh.github.com]:443 /' >"$KNOWN"
+	# SSH par le port 443 (celui du web) : passe aussi les réseaux d'entreprise qui bloquent le port 22
+	SSH_CMD="ssh -i '$KEY' -o IdentitiesOnly=yes -o UserKnownHostsFile='$KNOWN' -o StrictHostKeyChecking=yes"
+	REMOTE="ssh://git@ssh.github.com:443/$REPO.git"
+	GIT_SSH_COMMAND="$SSH_CMD" git ls-remote "$REMOTE" HEAD >/dev/null 2>&1 \
+		|| die "GitHub refuse l'accès au dépôt. Demandez aux organisateurs de régénérer votre accès, puis recopiez la commande."
+	ok "Accès personnel au dépôt installé"
+else
+	step "GitHub"
+	if ! have gh; then
+		warn "Installation de GitHub CLI dans $HK_HOME/bin"
+		tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/cli/cli/releases/latest)"
+		ver="${tag##*/v}"
 		ghArch=$([ "$ARCH" = arm64 ] && echo arm64 || echo amd64)
-		curl -fsSL "https://github.com/cli/cli/releases/download/v$ver/gh_${ver}_macOS_${ghArch}.zip" -o "$tmp/gh.zip"
-		unzip -q "$tmp/gh.zip" -d "$tmp"
-	else
-		ghArch=$([ "$ARCH" = arm64 ] && echo arm64 || echo amd64)
-		curl -fsSL "https://github.com/cli/cli/releases/download/v$ver/gh_${ver}_linux_${ghArch}.tar.gz" | tar -xz -C "$tmp"
+		tmp="$(mktemp -d)"
+		if [ "$PLATFORM" = darwin ]; then
+			curl -fsSL "https://github.com/cli/cli/releases/download/v$ver/gh_${ver}_macOS_${ghArch}.zip" -o "$tmp/gh.zip"
+			unzip -q "$tmp/gh.zip" -d "$tmp"
+		else
+			curl -fsSL "https://github.com/cli/cli/releases/download/v$ver/gh_${ver}_linux_${ghArch}.tar.gz" | tar -xz -C "$tmp"
+		fi
+		cp "$tmp"/gh_*/bin/gh "$HK_HOME/bin/gh" && chmod +x "$HK_HOME/bin/gh"
+		rm -rf "$tmp"
+		hash -r
 	fi
-	cp "$tmp"/gh_*/bin/gh "$HK_HOME/bin/gh" && chmod +x "$HK_HOME/bin/gh"
-	rm -rf "$tmp"
-	hash -r
-fi
-if ! gh auth status -h github.com >/dev/null 2>&1; then
-	warn "Connexion à GitHub : un code s'affiche, puis le navigateur s'ouvre pour le saisir."
-	tty_in gh auth login -h github.com -p https -w
-fi
-gh auth setup-git -h github.com >/dev/null
-login="$(gh api user --jq .login)"
-ok "Connecté à GitHub : $login"
-if [ -z "$(git config --global user.name || true)" ]; then
-	git config --global user.name "$(gh api user --jq '.name // .login')"
-	git config --global user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+	if ! gh auth status -h github.com >/dev/null 2>&1; then
+		warn "Connexion à GitHub : un code s'affiche, puis le navigateur s'ouvre pour le saisir."
+		tty_in gh auth login -h github.com -p https -w
+	fi
+	gh auth setup-git -h github.com >/dev/null
+	ok "Connecté à GitHub : $(gh api user --jq .login)"
+	if [ -z "$(git config --global user.name || true)" ]; then
+		git config --global user.name "$(gh api user --jq '.name // .login')"
+		git config --global user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+	fi
+	gh repo view "$REPO" --json name >/dev/null 2>&1 \
+		|| die "Pas d'accès à $REPO. Acceptez l'invitation GitHub (https://github.com/$REPO/invitations), puis relancez la commande."
 fi
 
 # --- 4. Dépôt de l'équipe ------------------------------------------------------
 step "Dépôt de l'équipe : $REPO"
-if ! gh repo view "$REPO" --json name >/dev/null 2>&1; then
-	die "Pas d'accès à $REPO. Acceptez l'invitation GitHub (https://github.com/$REPO/invitations), puis relancez la commande."
-fi
 mkdir -p "$WORKDIR"
-if [ -d "$DEST/.git" ]; then
-	git -C "$DEST" pull --ff-only -q && ok "Dépôt mis à jour" || warn "Mise à jour impossible (modifications locales) : on garde la version de l'ordinateur."
-else
-	gh repo clone "$REPO" "$DEST" -- -q
+if [ ! -d "$DEST/.git" ]; then
+	if [ "$MODE" = key ]; then
+		GIT_SSH_COMMAND="$SSH_CMD" git clone -q "$REMOTE" "$DEST"
+	else
+		gh repo clone "$REPO" "$DEST" -- -q
+	fi
 	ok "Dépôt récupéré dans $DEST"
+	FRESH=1
+fi
+if [ "$MODE" = key ]; then
+	# Le dépôt utilise toujours cette clé : git (et donc Claude) peut sauvegarder sans compte GitHub
+	git -C "$DEST" config core.sshCommand "$SSH_CMD"
+	git -C "$DEST" remote set-url origin "$REMOTE"
+	[ -n "$GIT_NAME" ] && git -C "$DEST" config user.name "$GIT_NAME"
+	[ -n "$GIT_EMAIL" ] && git -C "$DEST" config user.email "$GIT_EMAIL"
+fi
+if [ -z "${FRESH:-}" ]; then
+	git -C "$DEST" pull --ff-only -q && ok "Dépôt mis à jour" || warn "Mise à jour impossible (modifications locales) : on garde la version de l'ordinateur."
 fi
 
 # --- 5. Dépendances de l'outil -------------------------------------------------

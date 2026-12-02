@@ -4,14 +4,14 @@ Une petite application web (SvelteKit + base de données SQLite) qui tourne sur 
 
 ## Installer (chef d'équipe)
 
-Copiez la commande affichée dans **Mon espace** de la plateforme du hackathon. Elle installe tout ce qu'il faut, récupère ce dépôt et ouvre l'outil dans le navigateur.
+Copiez la commande affichée dans **Mon espace** de la plateforme du hackathon : elle contient votre lien d'installation personnel (ne la partagez pas). Elle installe tout ce qu'il faut, récupère ce dépôt et ouvre l'outil dans le navigateur. **Aucun compte GitHub n'est nécessaire.**
 
 - **Mac et Linux** (Terminal) :
-  `curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- <organisation>/<dépôt>`
+  `curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- <lien d'installation>`
 - **Windows** (PowerShell) :
-  `$env:HK_REPO='<organisation>/<dépôt>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex`
+  `$env:HK_KIT='<lien d'installation>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex`
 
-La même commande sert à **relancer** l'outil le jour J.
+La même commande sert à **relancer** l'outil le jour J. Avec un compte GitHub invité au dépôt, on peut aussi remplacer le lien par `<organisation>/<dépôt>`.
 
 ## Comment ça marche
 

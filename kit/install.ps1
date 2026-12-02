@@ -1,8 +1,11 @@
 # Kit d'installation du Hackathon Zei — Windows (PowerShell)
 #
-#   $env:HK_REPO='<organisation>/<dépôt>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex
+# Chef d'équipe (lien personnel copié depuis Mon espace, aucun compte GitHub nécessaire) :
+#   $env:HK_KIT='https://<plateforme>/kit/<secret>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex
+# Avec un compte GitHub invité au dépôt :
+#   $env:HK_KIT='<organisation>/<dépôt>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex
 #
-# Installe ce qui manque (Git, Node.js, GitHub CLI, Claude Code), connecte GitHub, récupère le dépôt
+# Installe ce qui manque (Git, Node.js, Claude Code, et GitHub CLI en mode compte GitHub), récupère le dépôt
 # de l'équipe, installe ses dépendances et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
 # Variables facultatives : HK_DIR (dossier de travail, défaut %USERPROFILE%\hackathon).
 
@@ -32,9 +35,32 @@ function Winget-Install($id, $label) {
 
 Write-Host "`nHackathon Zei - kit d'installation" -ForegroundColor White
 
-$Repo = $env:HK_REPO
-if (-not $Repo -or $Repo -notmatch '^[\w.-]+/[\w.-]+$') {
-	Die "Indiquez le dépôt de l'équipe : `$env:HK_REPO='Zei-hackathon/hackathon-mon-equipe'; irm … | iex"
+# Clés officielles des serveurs SSH de GitHub (https://api.github.com/meta), port 443 compris
+$GitHubHostKeys = @(
+	'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+	'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=',
+	'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk='
+)
+$HkHome = Join-Path $HOME '.hackathon-zei'
+
+$Target = if ($env:HK_KIT) { $env:HK_KIT } else { $env:HK_REPO }
+if ($Target -match '^https?://.+/kit/[\w-]+$') {
+	$Mode = 'key'
+	Step "Lien d'installation"
+	try { $Kit = (Invoke-WebRequest -UseBasicParsing $Target).Content } catch { Die "Lien d'installation invalide ou remplacé : recopiez la commande depuis Mon espace." }
+	if ($Kit -is [byte[]]) { $Kit = [Text.Encoding]::UTF8.GetString($Kit) }
+	$Lines = $Kit -split "`r?`n"
+	$Repo = ($Lines | Where-Object { $_ -like 'REPO=*' } | Select-Object -First 1) -replace '^REPO=', ''
+	$GitName = ($Lines | Where-Object { $_ -like 'NAME=*' } | Select-Object -First 1) -replace '^NAME=', ''
+	$GitEmail = ($Lines | Where-Object { $_ -like 'EMAIL=*' } | Select-Object -First 1) -replace '^EMAIL=', ''
+	$KeyPem = [regex]::Match($Kit, '-----BEGIN[\s\S]+?-----END[^\n]+').Value
+	if ($Repo -notmatch '^[\w.-]+/[\w.-]+$' -or -not $KeyPem) { Die "Réponse inattendue du lien d'installation." }
+	Ok "Dépôt de l'équipe : $Repo"
+} elseif ($Target -match '^[\w.-]+/[\w.-]+$') {
+	$Mode = 'gh'
+	$Repo = $Target
+} else {
+	Die "Copiez la commande complète depuis Mon espace (elle contient votre lien d'installation)."
 }
 $RepoName = $Repo.Split('/')[1]
 $WorkDir = if ($env:HK_DIR) { $env:HK_DIR } else { Join-Path $HOME 'hackathon' }
@@ -65,39 +91,70 @@ if (-not (Node-Ok)) {
 }
 Ok "Node.js $(node -v)"
 
-# --- 3. GitHub CLI -------------------------------------------------------------
-Step 'GitHub'
-if (-not (Have gh)) { Winget-Install 'GitHub.cli' 'GitHub CLI' }
-if (-not (Have gh)) { Die 'GitHub CLI est installé mais introuvable : fermez PowerShell, rouvrez-le et relancez la commande.' }
-gh auth status -h github.com 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) {
-	Warn "Connexion à GitHub : un code s'affiche, puis le navigateur s'ouvre pour le saisir."
-	gh auth login -h github.com -p https -w
-	if ($LASTEXITCODE -ne 0) { Die 'La connexion à GitHub a échoué, relancez la commande.' }
-}
-gh auth setup-git -h github.com | Out-Null
-$GhUser = gh api user | ConvertFrom-Json
-Ok "Connecté à GitHub : $($GhUser.login)"
-if (-not (git config --global user.name)) {
-	$DisplayName = if ($GhUser.name) { $GhUser.name } else { $GhUser.login }
-	git config --global user.name $DisplayName
-	git config --global user.email "$($GhUser.id)+$($GhUser.login)@users.noreply.github.com"
+# --- 3. Accès au dépôt ---------------------------------------------------------
+if ($Mode -eq 'key') {
+	Step 'Accès au dépôt'
+	$KeyDir = Join-Path $HkHome 'keys'
+	New-Item -ItemType Directory -Force -Path $KeyDir | Out-Null
+	$KeyPath = Join-Path $KeyDir $RepoName
+	$KnownPath = Join-Path $HkHome 'known_hosts'
+	[IO.File]::WriteAllText($KeyPath, ($KeyPem -replace "`r`n", "`n") + "`n", [Text.Encoding]::ASCII)
+	# Clé lisible par l'utilisateur seul (exigé par OpenSSH)
+	icacls $KeyPath /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+	[IO.File]::WriteAllText($KnownPath, (($GitHubHostKeys | ForEach-Object { "[ssh.github.com]:443 $_" }) -join "`n") + "`n", [Text.Encoding]::ASCII)
+	# Chemins au format Git (barres obliques) ; SSH par le port 443, qui passe les réseaux d'entreprise
+	$K = $KeyPath -replace '\\', '/'
+	$KH = $KnownPath -replace '\\', '/'
+	$SshCmd = "ssh -i '$K' -o IdentitiesOnly=yes -o UserKnownHostsFile='$KH' -o StrictHostKeyChecking=yes"
+	$Remote = "ssh://git@ssh.github.com:443/$Repo.git"
+	$env:GIT_SSH_COMMAND = $SshCmd
+	git ls-remote $Remote HEAD 2>$null | Out-Null
+	if ($LASTEXITCODE -ne 0) { Die "GitHub refuse l'accès au dépôt. Demandez aux organisateurs de régénérer votre accès, puis recopiez la commande." }
+	Ok 'Accès personnel au dépôt installé'
+} else {
+	Step 'GitHub'
+	if (-not (Have gh)) { Winget-Install 'GitHub.cli' 'GitHub CLI' }
+	if (-not (Have gh)) { Die 'GitHub CLI est installé mais introuvable : fermez PowerShell, rouvrez-le et relancez la commande.' }
+	gh auth status -h github.com 2>$null | Out-Null
+	if ($LASTEXITCODE -ne 0) {
+		Warn "Connexion à GitHub : un code s'affiche, puis le navigateur s'ouvre pour le saisir."
+		gh auth login -h github.com -p https -w
+		if ($LASTEXITCODE -ne 0) { Die 'La connexion à GitHub a échoué, relancez la commande.' }
+	}
+	gh auth setup-git -h github.com | Out-Null
+	$GhUser = gh api user | ConvertFrom-Json
+	Ok "Connecté à GitHub : $($GhUser.login)"
+	if (-not (git config --global user.name)) {
+		$DisplayName = if ($GhUser.name) { $GhUser.name } else { $GhUser.login }
+		git config --global user.name $DisplayName
+		git config --global user.email "$($GhUser.id)+$($GhUser.login)@users.noreply.github.com"
+	}
+	gh repo view $Repo --json name 2>$null | Out-Null
+	if ($LASTEXITCODE -ne 0) {
+		Die "Pas d'accès à $Repo. Acceptez l'invitation GitHub (https://github.com/$Repo/invitations), puis relancez la commande."
+	}
 }
 
 # --- 4. Dépôt de l'équipe ------------------------------------------------------
 Step "Dépôt de l'équipe : $Repo"
-gh repo view $Repo --json name 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) {
-	Die "Pas d'accès à $Repo. Acceptez l'invitation GitHub (https://github.com/$Repo/invitations), puis relancez la commande."
-}
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
-if (Test-Path (Join-Path $Dest '.git')) {
-	git -C $Dest pull --ff-only -q
-	if ($LASTEXITCODE -eq 0) { Ok 'Dépôt mis à jour' } else { Warn "Mise à jour impossible (modifications locales) : on garde la version de l'ordinateur." }
-} else {
-	gh repo clone $Repo $Dest -- -q
+$Fresh = $false
+if (-not (Test-Path (Join-Path $Dest '.git'))) {
+	if ($Mode -eq 'key') { git clone -q $Remote $Dest } else { gh repo clone $Repo $Dest -- -q }
 	if ($LASTEXITCODE -ne 0) { Die 'La récupération du dépôt a échoué.' }
 	Ok "Dépôt récupéré dans $Dest"
+	$Fresh = $true
+}
+if ($Mode -eq 'key') {
+	# Le dépôt utilise toujours cette clé : git (et donc Claude) peut sauvegarder sans compte GitHub
+	git -C $Dest config core.sshCommand $SshCmd
+	git -C $Dest remote set-url origin $Remote
+	if ($GitName) { git -C $Dest config user.name $GitName }
+	if ($GitEmail) { git -C $Dest config user.email $GitEmail }
+}
+if (-not $Fresh) {
+	git -C $Dest pull --ff-only -q
+	if ($LASTEXITCODE -eq 0) { Ok 'Dépôt mis à jour' } else { Warn "Mise à jour impossible (modifications locales) : on garde la version de l'ordinateur." }
 }
 
 # --- 5. Dépendances de l'outil -------------------------------------------------
