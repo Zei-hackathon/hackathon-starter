@@ -30,4 +30,4 @@ La même commande sert à **relancer** l'outil le jour J.
 
 ## Bloqué ?
 
-Écrivez dans le canal du hackathon ou appelez votre mentor : il passe vous voir.
+Écrivez dans le canal du hackathon ou appelez votre mentor, qui passera vous voir.
