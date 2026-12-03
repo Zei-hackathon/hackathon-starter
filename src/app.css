@@ -1,4 +1,5 @@
-/* Styles de base, d'après le design system Zei. Réutilisez ces classes et ces couleurs. */
+/* Styles de base, d'après le design system Zei (règles dans DESIGN_SYSTEM.md).
+   Réutilisez ces classes et ces variables : pas de couleur en dur dans les pages. */
 :root {
 	--vert: #58b897;
 	--vert-fonce: #47ad8b;
@@ -6,12 +7,19 @@
 	--neon: #4347e8;
 	--marine: #0b1628;
 	--texte: #5d6b80;
-	--gris-clair: #edf3f9;
-	--bordure: #dce6f2;
+	--slate-50: #f6fafd;
+	--gris-clair: #edf3f9; /* slate-100 */
+	--slate-200: #e5edf5;
+	--bordure: #dce6f2; /* slate-300 */
+	--slate-300: #dce6f2;
 	--rouge: #e55549;
+	--rouge-fonce: #ec613f;
+	--orange: #ed9038;
 	--jaune: #ecc238;
 	--bleu: #6c84f1;
 	--violet: #c470cf;
+	--ia: #d85fe0;
+	--ombre: 0 2px 8px rgba(117, 122, 132, 0.12);
 	--rayon: 17px;
 	--rayon-bouton: 10px;
 	--rayon-champ: 6px;
@@ -24,19 +32,19 @@
 body {
 	margin: 0;
 	background: #fff;
-	color: var(--texte);
-	font: 400 16px/1.55 var(--police);
+	color: var(--marine);
+	font: 400 16px/1.5 var(--police);
 }
 h1,
 h2,
 h3 {
 	color: var(--marine);
+	font-weight: 600;
 	line-height: 1.2;
 	margin: 0;
 }
 h1 {
 	font-size: clamp(30px, 5vw, 46px);
-	font-weight: 700;
 }
 h1 em {
 	font-weight: 500;
@@ -129,12 +137,21 @@ a {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	height: 42px;
+	height: 40px;
 	padding: 0 18px;
-	border: 0;
+	border: 1px solid transparent;
 	border-radius: var(--rayon-bouton);
 	font: 600 15px var(--police);
 	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+.btn:focus-visible {
+	outline: 2px solid var(--marine);
+	outline-offset: 2px;
+}
+.btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 .btn-primary {
 	background: var(--vert);
@@ -142,6 +159,23 @@ a {
 }
 .btn-primary:hover {
 	background: var(--vert-fonce);
+}
+/* Actions d'outil : filtrer, exporter, annuler, modifier */
+.btn-secondary {
+	background: var(--slate-200);
+	border-color: var(--bordure);
+	color: var(--marine);
+}
+.btn-secondary:hover {
+	background: var(--slate-300);
+}
+/* Suppression ou action irréversible */
+.btn-danger {
+	background: var(--rouge);
+	color: #fff;
+}
+.btn-danger:hover {
+	background: var(--rouge-fonce);
 }
 .btn-ghost {
 	background: transparent;
@@ -152,7 +186,7 @@ a {
 	color: var(--rouge);
 }
 .input {
-	height: 42px;
+	height: 40px;
 	padding: 0 12px;
 	border: 1px solid var(--bordure);
 	border-radius: var(--rayon-champ);

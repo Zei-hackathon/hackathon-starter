@@ -21,9 +21,15 @@ L'outil tourne **sur l'ordinateur du chef d'équipe**, à l'adresse **http://loc
 
 - **SvelteKit 2 + Svelte 5** (runes : `$props`, `$state`, `$derived`), TypeScript, **SQLite** via le module intégré de Node (`node:sqlite`). Aucune autre dépendance n'est nécessaire.
 - Pages : `src/routes/`. Une page = `+page.svelte` (affichage) + `+page.server.ts` (`load` pour lire les données, `actions` pour les formulaires). Suis l'exemple de `src/routes/`.
-- Styles : `src/app.css` reprend le design system Zei (vert `#58b897`, police Poppins, classes `.card`, `.btn`, `.btn-primary`, `.input`, `.table`…). Réutilise-les pour garder un rendu Zei.
+- Styles : `src/app.css` contient les couleurs, la police et les classes du design system Zei (`.card`, `.btn`, `.btn-primary`, `.btn-secondary`, `.input`, `.table`…). Réutilise-les.
 - Interface **en français**.
 - Une librairie npm vraiment utile est permise (ex. `chart.js` pour des graphiques, `xlsx` pour lire des fichiers Excel, `papaparse` pour le CSV) : installe-la avec `npm install`. Évite celles qui doivent être compilées (modules natifs).
+
+## L'apparence : le design system Zei
+
+L'outil **respecte le design system Zei** : il doit ressembler à un écran de la plateforme Zei. Les règles à suivre sont dans `DESIGN_SYSTEM.md` (couleurs, titres, boutons, icônes, textes). Applique-les à chaque écran, même si l'équipe ne le demande pas.
+
+@DESIGN_SYSTEM.md
 
 ## La base de données
 
@@ -41,6 +47,7 @@ L'outil tourne **sur l'ordinateur du chef d'équipe**, à l'adresse **http://loc
 ## Avant de dire « c'est prêt »
 
 - Lance `npm run check` et corrige toutes les erreurs.
+- Relis l'écran avec la liste « Vérification » de `DESIGN_SYSTEM.md`.
 - Vérifie que la page répond (http://localhost:5173) et que la fonctionnalité demandée marche, données comprises.
 
 ## Sauvegarder le travail
