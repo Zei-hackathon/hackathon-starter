@@ -6,7 +6,7 @@
 #   $env:HK_KIT='<organisation>/<dépôt>'; irm https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.ps1 | iex
 #
 # Installe ce qui manque (Git, Node.js, Claude Code, et GitHub CLI en mode compte GitHub), récupère le dépôt
-# de l'équipe, installe ses dépendances et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
+# de l'équipe, installe ses dépendances, télécharge les données de Zei (lien personnel) et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
 # Variables facultatives : HK_DIR (dossier de travail, défaut %USERPROFILE%\hackathon).
 
 # 'Continue' : sous Windows PowerShell 5.1, 'Stop' transforme en erreur fatale tout message que Git ou npm
@@ -44,8 +44,9 @@ $GitHubHostKeys = @(
 $HkHome = Join-Path $HOME '.hackathon-zei'
 
 $Target = if ($env:HK_KIT) { $env:HK_KIT } else { $env:HK_REPO }
-if ($Target -match '^https?://.+/kit/[\w-]+$') {
+if ($Target -match '^https?://.+/kit/[\w-]+/?$') {
 	$Mode = 'key'
+	$Target = $Target.TrimEnd('/')
 	Step "Lien d'installation"
 	try { $Kit = (Invoke-WebRequest -UseBasicParsing $Target).Content } catch { Die "Lien d'installation invalide ou remplacé : recopiez la commande depuis Mon espace." }
 	if ($Kit -is [byte[]]) { $Kit = [Text.Encoding]::UTF8.GetString($Kit) }
@@ -166,7 +167,62 @@ if ($LASTEXITCODE -ne 0) { Pop-Location; Die "L'installation des dépendances a 
 Pop-Location
 Ok 'Prêtes'
 
-# --- 6. Claude Code ------------------------------------------------------------
+# --- 6. Données de Zei ---------------------------------------------------------
+# Exports réels (CRM…) publiés par les organisateurs : une base SQLite par source dans data\ (jamais envoyé
+# sur GitHub), plus leur documentation data\DONNEES.md, que Claude lit grâce à CLAUDE.md.
+$ClaudeDoc = @'
+
+## Les données de Zei
+
+Le kit d'installation dépose de **vraies données de Zei** (CRM…) dans `data/` : une base SQLite par source, décrite dans `data/DONNEES.md` (tables, colonnes, comment les relier, pièges). Lis cette documentation avant de t'en servir et respecte ses règles : lecture seule, aucune valeur recopiée dans le code, rien ne sort de l'ordinateur.
+
+@data/DONNEES.md
+'@
+function Sha256($f) { (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant() }
+if ($Mode -eq 'key') {
+	$DataLines = @($Lines | Where-Object { $_ -like 'DATA=*' } | ForEach-Object { $_ -replace '^DATA=', '' })
+	if ($DataLines.Count -gt 0) {
+		Step 'Données de Zei'
+		$DataDir = Join-Path $Dest 'data'
+		New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+		foreach ($d in $DataLines) {
+			$slug, $sum, $size = $d -split '\s+'
+			if ($slug -notmatch '^[a-z0-9-]+$' -or $sum -notmatch '^[a-f0-9]{64}$') { continue }
+			$file = Join-Path $DataDir "$slug.db"
+			if ((Test-Path $file) -and (Sha256 $file) -eq $sum) { Ok "$slug : déjà à jour (data\$slug.db)"; continue }
+			$mo = if ($size -match '^\d+$') { [math]::Floor([double]$size / 1048576) } else { '?' }
+			Write-Host "  Téléchargement de $slug ($mo Mo)"
+			$part = "$file.part"
+			try {
+				Invoke-WebRequest -UseBasicParsing "$Target/donnees/$slug.db" -OutFile $part -ErrorAction Stop
+				if ((Sha256 $part) -ne $sum) { throw 'empreinte inattendue' }
+				Move-Item -Force $part $file -ErrorAction Stop
+				Ok "$slug : data\$slug.db"
+			} catch {
+				Remove-Item -Force -ErrorAction SilentlyContinue $part
+				Warn "Téléchargement de $slug impossible : relancez la commande plus tard."
+			}
+		}
+		try {
+			$doc = Join-Path $DataDir 'DONNEES.md'
+			Invoke-WebRequest -UseBasicParsing "$Target/donnees" -OutFile "$doc.part" -ErrorAction Stop
+			Move-Item -Force "$doc.part" $doc -ErrorAction Stop
+			$ClaudeMd = Join-Path $Dest 'CLAUDE.md'
+			if (-not (Select-String -Quiet -SimpleMatch 'data/DONNEES.md' -Path $ClaudeMd -ErrorAction SilentlyContinue)) {
+				[IO.File]::AppendAllText($ClaudeMd, ($ClaudeDoc -replace "`r`n", "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+			}
+			Ok 'Documentation pour Claude : data\DONNEES.md'
+		} catch {
+			Remove-Item -Force -ErrorAction SilentlyContinue "$doc.part"
+			Warn 'Documentation des données indisponible : relancez la commande plus tard.'
+		}
+	}
+} else {
+	Step 'Données de Zei'
+	Warn "Avec un compte GitHub, téléchargez les données depuis la page Données de la plateforme et rangez-les dans $Dest\data\"
+}
+
+# --- 7. Claude Code ------------------------------------------------------------
 Step 'Claude Code'
 if (-not (Have claude)) {
 	Warn 'Installation de Claude Code'
@@ -175,14 +231,15 @@ if (-not (Have claude)) {
 }
 if (Have claude) { Ok 'Claude Code installé' } else { Warn "Claude Code n'a pas pu être installé : voyez avec votre mentor." }
 
-# --- 7. Lancement --------------------------------------------------------------
+# --- 8. Lancement --------------------------------------------------------------
 Write-Host "`nTout est prêt !`n" -ForegroundColor Green
 Write-Host "  L'outil s'ouvre dans votre navigateur : http://localhost:5173"
 Write-Host '  Laissez cette fenêtre ouverte pendant le hackathon (Ctrl+C pour arrêter).'
 Write-Host "`n  Pour coder avec Claude, ouvrez une NOUVELLE fenêtre PowerShell et tapez :"
 Write-Host "      cd `"$Dest`"; claude" -ForegroundColor White
 Write-Host '  (première fois : connectez-vous avec votre compte Claude)'
-Write-Host "`n  Pour relancer l'outil plus tard : relancez la même commande d'installation.`n"
+Write-Host "`n  Pour relancer l'outil plus tard : relancez la même commande d'installation."
+Write-Host "  Elle met aussi à jour les données de Zei (dossier data, jamais envoyé sur GitHub).`n"
 if ($env:HK_NO_START) { return }
 Set-Location $Dest
 npm.cmd run dev

@@ -22,10 +22,16 @@ La même commande sert à **relancer** l'outil le jour J. Avec un compte GitHub 
 4. Claude modifie l'outil : la page se met à jour toute seule.
 5. Recommencez : une amélioration à la fois.
 
+## Les données de Zei
+
+Le lien d'installation télécharge aussi de **vraies données de Zei** (CRM : affaires, entreprises, contacts…) dans le dossier `data/` de l'outil, avec leur documentation (`data/DONNEES.md`). Claude la lit : demandez-lui simplement ce que vous voulez voir (*« le chiffre d'affaires signé par mois »*). Relancer la commande récupère les mises à jour. La documentation est aussi sur la page **Données** de la plateforme du hackathon, d'où l'on peut télécharger les fichiers à la main.
+
+Ces données sont **confidentielles** (les personnes y sont pseudonymisées) : elles restent sur l'ordinateur (le dossier `data/` n'est jamais envoyé sur GitHub) et ne se copient nulle part ailleurs.
+
 ## Les règles
 
 - **Aucun mot de passe ni identifiant** dans vos demandes.
-- **Les données restent sur l'ordinateur** : la base (`data/app.db`) n'est jamais envoyée sur GitHub.
+- **Les données restent sur l'ordinateur** : le dossier `data/` (base de l'outil, données de Zei) n'est jamais envoyé sur GitHub.
 - **Petit à petit** : une demande claire à la fois, on regarde le résultat, on ajuste.
 
 ## Bloqué ?

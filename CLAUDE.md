@@ -39,6 +39,12 @@ L'outil **respecte le design system Zei** : il doit ressembler à un écran de l
 - Ne **modifie jamais** une migration existante et ne **supprime jamais** `data/app.db` : on perdrait les données saisies. Pour renommer ou transformer, fais-le dans une nouvelle migration.
 - La base n'accepte pas `ALTER TABLE … DROP` facilement : préfère ajouter une colonne et ne plus utiliser l'ancienne.
 
+## Les données de Zei
+
+Le kit d'installation dépose de **vraies données de Zei** (CRM…) dans `data/` : une base SQLite par source, décrite dans `data/DONNEES.md` (tables, colonnes, comment les relier, pièges). Lis cette documentation avant de t'en servir et respecte ses règles : lecture seule, aucune valeur recopiée dans le code, rien ne sort de l'ordinateur.
+
+@data/DONNEES.md
+
 ## Le serveur de l'outil
 
 - Il est normalement **déjà lancé** (fenêtre « npm run dev » ouverte par le kit d'installation). Ne le relance pas s'il répond sur http://localhost:5173.
@@ -58,5 +64,5 @@ L'outil **respecte le design system Zei** : il doit ressembler à un écran de l
 ## Sécurité et données
 
 - **Aucun mot de passe, clé d'API ou identifiant** dans le code.
-- Les données réelles n'entrent que **par l'outil** (saisie, import de fichier) et restent dans `data/app.db`. N'en mets **jamais** dans le code, dans une migration ou dans un fichier d'exemple : ces fichiers partent sur GitHub. Pour des exemples, fabrique des données fictives.
+- Les données réelles restent dans `data/` : celles de l'outil dans `data/app.db` (saisie, import de fichier), celles de Zei dans les bases déposées par le kit (`data/DONNEES.md`). N'en mets **jamais** dans le code, dans une migration ou dans un fichier d'exemple : ces fichiers partent sur GitHub. Pour des exemples, fabrique des données fictives.
 - N'envoie **aucune donnée** à un service externe (pas d'API tierce).

@@ -7,7 +7,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zei-hackathon/hackathon-starter/main/kit/install.sh | bash -s -- <organisation>/<dépôt>
 #
 # Installe ce qui manque (Git, Node.js, Claude Code, et GitHub CLI en mode compte GitHub), récupère le dépôt
-# de l'équipe, installe ses dépendances et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
+# de l'équipe, installe ses dépendances, télécharge les données de Zei (lien personnel) et lance l'outil. Relancer la commande met tout à jour et relance l'outil.
 # Variables facultatives : HK_DIR (dossier de travail, défaut ~/hackathon).
 
 set -euo pipefail
@@ -36,7 +36,7 @@ printf '\n%sHackathon Zei · kit d’installation%s\n' "$B" "$N"
 
 # --- Mode : lien personnel (clé de déploiement) ou compte GitHub ---------------
 case "$TARGET" in
-	http://*/kit/* | https://*/kit/*) MODE=key ;;
+	http://*/kit/* | https://*/kit/*) MODE=key; TARGET="${TARGET%/}" ;;
 	*/*) MODE=gh; REPO="$TARGET" ;;
 	*) die "Copiez la commande complète depuis Mon espace (elle se termine par votre lien d'installation)." ;;
 esac
@@ -197,7 +197,60 @@ step "Dépendances de l'outil"
 (cd "$DEST" && npm install --no-audit --no-fund --loglevel=error)
 ok "Prêtes"
 
-# --- 6. Claude Code ------------------------------------------------------------
+# --- 6. Données de Zei ---------------------------------------------------------
+# Exports réels (CRM…) publiés par les organisateurs : une base SQLite par source dans data/ (jamais envoyé
+# sur GitHub), plus leur documentation data/DONNEES.md, que Claude lit grâce à CLAUDE.md.
+claude_doc() {
+	grep -q 'data/DONNEES.md' "$DEST/CLAUDE.md" 2>/dev/null && return 0
+	cat >>"$DEST/CLAUDE.md" <<'DOC'
+
+## Les données de Zei
+
+Le kit d'installation dépose de **vraies données de Zei** (CRM…) dans `data/` : une base SQLite par source, décrite dans `data/DONNEES.md` (tables, colonnes, comment les relier, pièges). Lis cette documentation avant de t'en servir et respecte ses règles : lecture seule, aucune valeur recopiée dans le code, rien ne sort de l'ordinateur.
+
+@data/DONNEES.md
+DOC
+}
+if [ "$MODE" = key ]; then
+	DATA_LINES="$(printf '%s\n' "$KIT" | sed -n 's/^DATA=//p')"
+	if [ -n "$DATA_LINES" ]; then
+		step "Données de Zei"
+		mkdir -p "$DEST/data"
+		while read -r slug sum size; do
+			case "$slug" in '' | *[!a-z0-9-]*) continue ;; esac
+			case "$sum" in '' | *[!a-f0-9]*) continue ;; esac
+			case "$size" in '' | *[!0-9]*) size=0 ;; esac
+			file="$DEST/data/$slug.db"
+			if [ -f "$file" ] && [ "$(sha256 "$file")" = "$sum" ]; then
+				ok "$slug : déjà à jour (data/$slug.db)"
+				continue
+			fi
+			printf '  Téléchargement de %s (%s Mo)\n' "$slug" "$((size / 1048576))"
+			if curl -fSL --progress-bar "$TARGET/donnees/$slug.db" -o "$file.part" && [ "$(sha256 "$file.part")" = "$sum" ]; then
+				mv -f "$file.part" "$file"
+				ok "$slug : data/$slug.db"
+			else
+				rm -f "$file.part"
+				warn "Téléchargement de $slug impossible : relancez la commande plus tard."
+			fi
+		done <<LISTE
+$DATA_LINES
+LISTE
+		if curl -fsSL "$TARGET/donnees" -o "$DEST/data/DONNEES.md.part"; then
+			mv -f "$DEST/data/DONNEES.md.part" "$DEST/data/DONNEES.md"
+			claude_doc
+			ok "Documentation pour Claude : data/DONNEES.md"
+		else
+			rm -f "$DEST/data/DONNEES.md.part"
+			warn "Documentation des données indisponible : relancez la commande plus tard."
+		fi
+	fi
+else
+	step "Données de Zei"
+	warn "Avec un compte GitHub, téléchargez les données depuis la page Données de la plateforme et rangez-les dans $DEST/data/"
+fi
+
+# --- 7. Claude Code ------------------------------------------------------------
 step "Claude Code"
 if ! have claude; then
 	warn "Installation de Claude Code"
@@ -208,7 +261,7 @@ have claude && ok "Claude Code installé" || warn "Claude Code n'a pas pu être 
 
 persist_path
 
-# --- 7. Lancement --------------------------------------------------------------
+# --- 8. Lancement --------------------------------------------------------------
 cat <<EOF
 
 ${G}${B}Tout est prêt !${N}
@@ -221,6 +274,7 @@ ${G}${B}Tout est prêt !${N}
   (première fois : connectez-vous avec votre compte Claude)
 
   Pour relancer l'outil plus tard : relancez la même commande d'installation.
+  Elle met aussi à jour les données de Zei (dossier data/, jamais envoyé sur GitHub).
 
 EOF
 [ -n "${HK_NO_START:-}" ] && exit 0
